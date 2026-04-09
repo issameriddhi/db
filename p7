@@ -1,0 +1,162 @@
+Practical 7: Sharding using MongoDB
+
+
+---
+
+Step 1: Create Data Directories
+
+Create the necessary folders in E:\data\ to host different components of the sharded cluster:
+
+Primary, secondary1, secondary2: For the Config Replica Set
+
+shard1, shard2, shard3: For the Shard Instance
+
+
+---
+
+Step 2: Creating 3 Config Replica Servers
+
+Open PowerShell as Administrator and initialize the config servers on different ports:
+
+Primary Config Server (Port 1030):
+mongod --configsvr --port 1030 --replSet "Prac7Repl" --dbpath "E:\data\Primary"
+
+Secondary Config Server 1 (Port 1040):
+mongod --configsvr --port 1040 --replSet "Prac7Repl" --dbpath "E:\data\Secondary1"
+
+Secondary Config Server 2 (Port 1050):
+mongod --configsvr --port 1050 --replSet "Prac7Repl" --dbpath "E:\data\Secondary2"
+
+
+---
+
+Step 3: Initiating the Config Replica Set
+
+Connect to one of the config servers and initiate the replica set:
+
+mongosh --host "localhost:1030"
+
+rs.initiate({
+  _id: "Prac7Repl",
+  configsvr: true,
+  members: [
+    { _id: 0, host: "localhost:1030" },
+    { _id: 1, host: "localhost:1040" },
+    { _id: 2, host: "localhost:1050" }
+  ]
+})
+
+Result: { ok: 1 }
+
+
+---
+
+Step 4: Creating 3 Shard Instances
+
+Initialize the shard nodes as a separate replica set:
+
+Shard Node 1 (Port 1130):
+mongod --shardsvr --port 1130 --dbpath "E:\data\Shard1" --replSet "Prac7Shard"
+
+Shard Node 2 (Port 1140):
+mongod --shardsvr --port 1140 --dbpath "E:\data\Shard2" --replSet "Prac7Shard"
+
+Shard Node 3 (Port 1150):
+mongod --shardsvr --port 1150 --dbpath "E:\data\Shard3" --replSet "Prac7Shard"
+
+
+---
+
+Step 5: Initiating the Shard Replica Set
+
+Connect to one of the shard nodes and initiate the replica set:
+
+rs.initiate({
+  _id: "Prac7Shard",
+  members: [
+    { _id: 0, host: "localhost:1130" },
+    { _id: 1, host: "localhost:1140" },
+    { _id: 2, host: "localhost:1150" }
+  ]
+})
+
+Result: { ok: 1 }
+
+
+---
+
+Step 6: Initializing Query Router (mongos)
+
+Start the mongos instance and point it to the Config Replica Set:
+
+mongos --port 1210 --configdb "Prac7Repl/localhost:1030, localhost:1040, localhost:1050"
+
+
+---
+
+Step 7: Connecting Shards to Query Router
+
+Connect to the mongos router and add the shard replica set to the cluster:
+
+sh.addShard("Prac7Shard/localhost:1130, localhost:1140, localhost:1150")
+
+Result: { shardAdded: 'Prac7Shard', ok: 1 }
+
+
+---
+
+Step 8: Enable Sharding and Shard a Collection
+
+Enable sharding for the database and specific collection using a hashed shard key:
+
+Enable Database Sharding:
+sh.enableSharding("practice")
+
+Shard Collection:
+sh.shardCollection("practice.students", { "enroll": "hashed" })
+
+
+---
+
+Step 9: Insert Sample Data
+
+Switch to the database and insert multiple documents:
+
+use practice
+db.students.insertMany([
+  { _id: 1, name: "Riddhi", enroll: 1001 },
+  { _id: 2, name: "Riya", enroll: 2005 },
+  { _id: 3, name: "Shrutee", enroll: 1503 },
+  { _id: 4, name: "Pratiksha", enroll: 2507 },
+  { _id: 5, name: "Hasti", enroll: 3002 },
+  { _id: 6, name: "Neha", enroll: 3501 }
+])
+
+Result: acknowledged: true with 6 inserted IDs.
+
+
+---
+
+Step 10: Check Shard Status
+
+Verify the cluster configuration and data distribution:
+
+sh.status()
+
+Shards: Prac7Shard is active.
+
+Distribution: practice.students shows 6 owned documents on Prac7Shard.
+
+
+---
+
+Step 11: Query Testing
+
+Verify data retrieval through the router:
+
+Efficient (Targeted) Query:
+db.students.find({ enroll: 2005 })
+Output: [ { _id: 2, name: 'Riya', enroll: 2005 } ]
+
+Range Query:
+db.students.find({ enroll: { $gt: 1000, $lt: 3000 } })
