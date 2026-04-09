@@ -1,0 +1,22 @@
+insert commands
+
+CREATE TABLE Instructor (
+    Instructor_Id INT PRIMARY KEY,
+    Instructor_Name VARCHAR(50),
+    Instructor_City VARCHAR(50),
+    Specialization VARCHAR(50)
+);
+
+INSERT INTO Instructor VALUES 
+(2570, 'AVT', 'Nashik', 'SEPM'),
+(2571, 'CSP', 'Nashik', 'DBMS');
+
+INSERT INTO Student VALUES
+(1001, 'Ankita', 2570, 'Nashik'),
+(1002, 'Abiali', NULL, 'Nashik');
+
+db.students.insertMany([
+{ Student_Id: 1001, Student_Name: "Ankita", Instructor_Id: 2570, Student_City: "Nashik" },
+{ Student_Id: 1002, Student_Name: "Abiali", Instructor_Id: 2584, Student_City: "Nashik" },
+{ Student_Id: 1003, Student_Name: "Rohan", Instructor_Id: 2571, Student_City: "Pune" }
+])
